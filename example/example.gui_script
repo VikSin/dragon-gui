@@ -1,0 +1,504 @@
+-- /example/example.gui_script
+-- dragon-gui 1.0.0 showcase
+-- Demonstrates: labels, buttons, sliders, checkbox/radio, buttongroups,
+-- textarea, accordion, vstack/hstack, rich text, values, dynamic tabs.
+
+local dgui = require("dragon-gui.dgui")
+
+-- Config
+local USE_ATLAS = true -- uses /example/assets/ui_assets.atlas (added to example.gui textures)
+local DARK      = false
+local HEADER_H  = 48
+local SV_W      = 760
+local SV_HR     = 30    -- scrollview h_reserved inside tab panels
+
+local function ic(name) if USE_ATLAS then return name end end
+
+local DEFAULTS = {
+    vol_sld = 80, pitch_sld = 100, noval_sld = 3,
+    haptic_cb = true, loop_cb = false,
+    dir_rad = "Right", mode_bg = "Medium", flex_bg = "Two",
+    vert_bg = "normal", wrap_bg = "Beta",
+}
+
+-- UI helpers
+local function log(self, text)
+    if not (self.ready and self.ui) then return end
+    self.log_n = self.log_n + 1
+    self.ui:append_text("log_ta", string.format("[%6.2f] %s\n", os.clock(), text))
+    self.ui:set_tab_label("tabs", "log", "Log (" .. self.log_n .. ")")
+end
+
+local function sv(id, children)
+    return { { type = "scrollview", id = id, w = SV_W, h_reserved = SV_HR, children = children } }
+end
+
+local function title(text) return { type = "label", text = text, text_style = "title", w = 720 } end
+local function note(text)  return { type = "label", text = text, text_style = "muted", wrap = true, w = 720 } end
+local function cap(text)   return { type = "label", text = text, text_style = "muted", w = 500 } end
+
+local function btn(id, text, w, fn, extra)
+    local b = { type = "button", id = id, text = text, w = w or 170, h = 44, on_click = fn }
+    if extra then for k, v in pairs(extra) do b[k] = v end end
+    return b
+end
+
+local function rnd_color()
+    return vmath.vector4(0.3 + math.random() * 0.7, 0.3 + math.random() * 0.7, 0.3 + math.random() * 0.7, 1)
+end
+
+---------------------------------------------------------------------------
+-- TAB 1: Basics (label + button)
+---------------------------------------------------------------------------
+local function build_basics(self)
+    return {
+        title("Labels"),
+        { type = "label", id = "hp_lbl", text = "HP: <color=#e05555>42</color> / 100    <color=#3da86a>MP: 80</color>" },
+        { type = "label", text = "Custom colour label", color = "#4a7c90" },
+        { type = "label", text = "Wrapped label: with wrap = true and no h, DGUI measures the height and parents reflow. "
+            .. "Use set_value(id, text) to change it at runtime.", w = 760, wrap = true },
+        { type = "label", text = "text_style = \"accent\"", text_style = "accent" },
+
+        title("Buttons"),
+        { type = "hstack", gap = 8, children = {
+            btn("b_primary", "Primary", 180, function()
+                self.clicks = self.clicks + 1
+                self.ui:set_value("click_lbl", "Clicks: " .. self.clicks)
+            end),
+            btn("b_accent", "Accent", 180, function() log(self, "accent clicked") end,
+                { color = "#f4a261", text_color = "#2d3b29" }),
+            btn("b_danger", "Danger", 180, function() log(self, "danger clicked") end,
+                { color = "#e05555" }),
+            btn("b_disabled", "Disabled", 180, nil, { disabled = true }),
+        } },
+        { type = "label", id = "click_lbl", text = "Clicks: 0" },
+        { type = "hstack", gap = 8, children = {
+            btn("b_rename", "Rename me", 180, function(id) self.ui:set_value(id, "Renamed!") end),
+            btn("b_rand", "Random colour", 180, function(id) self.ui:set_color(id, rnd_color()) end),
+            btn("b_icon", USE_ATLAS and "Icon" or "Icon (atlas)", 220, nil,
+                { icon = ic("ic_gear"), icon_pos = "left", icon_size = 28 }),
+        } },
+        note("Icons need an atlas named ui_assets in the GUI Textures list. Flip USE_ATLAS at the top of this script once you added one."),
+    }
+end
+
+---------------------------------------------------------------------------
+-- TAB 2: Inputs (slider, checkbox, radio, buttongroup)
+---------------------------------------------------------------------------
+local function build_inputs(self)
+    return {
+        title("Slider"),
+        { type = "label", id = "vol_lbl", text = "Volume: 80" },
+        cap("Volume (step 1)"),
+        { type = "slider", id = "vol_sld", w = 380, min = 0, max = 100, value = 80, step = 1 },
+        cap("Continuous (step 0), custom colours"),
+        { type = "slider", id = "pitch_sld", w = 380, min = 0, max = 200, value = 100, step = 0,
+            fill_color = "#f4a261", thumb_color = "#e05555", track_color = "#d8d0c0" },
+        cap("No readout, big thumb"),
+        { type = "slider", id = "noval_sld", w = 380, min = 0, max = 10, value = 3, step = 1,
+            show_value = false, thumb_size = 24 },
+
+        title("Checkbox"),
+        { type = "checkbox", id = "haptic_cb", label = "Haptic feedback", checked = true },
+        { type = "checkbox", id = "loop_cb", label = "Loop forever (size 36)", checked = false, size = 36 },
+
+        title("Radio"),
+        { type = "radio", id = "dir_rad", options = { "Left", "Right", "Up", "Down" }, value = "Right" },
+
+        title("Button group"),
+        { type = "buttongroup", id = "mode_bg", w = 380, h = 44, options = { "Low", "Medium", "High" }, value = "Medium" },
+        { type = "buttongroup", id = "flex_bg", w = 760, h = 44, flex = true,
+            options = { "One", "Two", "Three", "Four" }, value = "Two" },
+        { type = "buttongroup", id = "wrap_bg", w = 380, h = 40,
+            options = { "Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta", "Eta", "Theta" }, value = "Beta" },
+        { type = "buttongroup", id = "vert_bg", w = 300, h = 44, direction = "vertical", align = "left",
+            options = {
+                "Easy",
+                { value = "normal", label = "Normal" },
+                { value = "hard", label = "Hard", icon = ic("ic_skull"), icon_pos = "left" },
+            }, value = "normal" },
+    }
+end
+
+---------------------------------------------------------------------------
+-- TAB 3: Text (textarea editor + toolbar API)
+---------------------------------------------------------------------------
+local function build_text(self)
+    local KEEP = { "copy_btn", "cut_btn", "paste_btn", "all_btn", "line_btn", "upper_btn", "time_btn", "clear_btn" }
+
+    return {
+        title("Editable textarea"),
+        { type = "textarea", id = "notes", w = 770, h = 170, editable = true, max_length = 600,
+            placeholder = "Type here…",
+            text = "Hello from DGUI!\nTap = caret, double tap = word, triple tap = line, 4th = all.\nShift + arrows extends the selection.",
+            keep_focus_ids = KEEP,
+            on_focus = function() log(self, "notes focused") end,
+            on_blur  = function() log(self, "notes blurred") end,
+            on_select = function(_, from, to)
+                self.ui:set_value("sel_lbl", from and (math.abs(to - from) .. " chars selected") or "No selection")
+            end,
+            on_cursor = function(_, index, line, col)
+                self.ui:set_value("cursor_lbl", string.format("Index %d · Line %d · Col %d", index, line, col))
+            end },
+        { type = "label", id = "cursor_lbl", text = "Index 0 · Line 1 · Col 1", text_style = "muted" },
+        { type = "label", id = "sel_lbl", text = "No selection", text_style = "muted" },
+        { type = "hstack", gap = 6, children = {
+            btn("copy_btn",  "Copy",  90, function() self.ui:textarea_copy("notes", true) end),
+            btn("cut_btn",   "Cut",   90, function() self.ui:textarea_cut("notes") end),
+            btn("paste_btn", "Paste", 90, function() self.ui:textarea_paste("notes") end),
+            btn("all_btn",   "All",   90, function() self.ui:textarea_select_all("notes") end),
+            btn("line_btn",  "Line",  90, function() self.ui:textarea_select_line("notes") end),
+            btn("upper_btn", "UPPER", 90, function()
+                local sel = self.ui:textarea_get_selection("notes")
+                if sel ~= "" then self.ui:textarea_insert("notes", sel:upper()) end
+            end),
+            btn("time_btn",  "Time",  90, function() self.ui:textarea_insert("notes", os.date("%H:%M:%S")) end),
+            btn("clear_btn", "Clear", 90, function() self.ui:set_value("notes", "") end),
+        } },
+        note("Copy/Paste use DGUI's in-memory clipboard. Plug a native extension in with ui:set_clipboard({ set=..., get=... })."),
+
+        title("Read-only, selectable (rich = false)"),
+        { type = "textarea", id = "ro_ta", w = 770, h = 110, editable = false, selectable = true, rich = false,
+            text = "This area is read-only but selectable.\nDrag with the mouse (desktop) to select, then use the Copy button above on the notes area,\nor call ui:textarea_copy(\"ro_ta\", true).\n<color=red>Markup is shown literally here.</color>" },
+
+        title("Single line"),
+        { type = "textarea", id = "single_ta", w = 500, h = 50, editable = true, multiline = false,
+            placeholder = "One line, scrolls sideways…",
+            on_change = function(_, text) end },
+    }
+end
+
+---------------------------------------------------------------------------
+-- TAB 4: Layout (accordion, vstack, hstack, visibility/reflow)
+---------------------------------------------------------------------------
+local function build_layout(self)
+    self.vis = { lbl = true, sld = false }
+    return {
+        title("Accordion"),
+        { type = "accordion", id = "acc", w = 760, gap = 2,
+            on_section_change = function(sid) self.ui:set_value("acc_lbl", "Opened: " .. tostring(sid)) end,
+            on_toggle = function(sid, open) if open then log(self, "accordion opened: " .. sid) end end,
+            sections = {
+                { id = "audio", title = "Audio", open = true, icon = ic("ic_sound"), children = {
+                    cap("Master"),
+                    { type = "slider", id = "acc_vol", w = 400, min = 0, max = 100, value = 50, step = 1 },
+                    { type = "checkbox", id = "acc_mute", label = "Mute", checked = false },
+                } },
+                { id = "video", title = "Video", children = {
+                    { type = "buttongroup", id = "acc_q", w = 400, h = 40, options = { "Low", "Medium", "High" }, value = "High" },
+                } },
+                { id = "misc", title = "<color=#e05555>Misc</color> (rich title)", children = {
+                    { type = "label", text = "Sections can hold any widgets." },
+                } },
+            } },
+        { type = "label", id = "acc_lbl", text = "Opened: audio", text_style = "muted" },
+        { type = "hstack", gap = 8, children = {
+            btn("acc_open", "Open Video", 180, function() self.ui:set_value("acc", "video") end),
+            btn("acc_close", "Close all", 180, function() self.ui:set_value("acc", nil) end),
+            btn("acc_get", "Which is open?", 180, function() log(self, "open section = " .. tostring(self.ui:get_value("acc"))) end),
+        } },
+
+        title("vstack / hstack + set_visible reflow"),
+        { type = "vstack", id = "form", gap = 10, padding = 12, background_color = "#e8efe4", children = {
+            { type = "label", text = "vstack: children are stacked automatically", w = 500 },
+            { type = "hstack", gap = 8, children = {
+                { type = "button", id = "v_ok", text = "OK", w = 120, h = 44 },
+                { type = "button", id = "v_cancel", text = "Cancel", w = 120, h = 44, color = "#7a9471" },
+            } },
+            { type = "label", id = "vis_lbl", text = "I can be hidden, the stack collapses", w = 500 },
+            { type = "slider", id = "vis_sld", w = 300, min = 0, max = 100, value = 40, visible = false },
+        } },
+        { type = "hstack", gap = 8, children = {
+            btn("tog_lbl", "Toggle label", 180, function()
+                self.vis.lbl = not self.vis.lbl
+                self.ui:set_visible("vis_lbl", self.vis.lbl)
+            end),
+            btn("tog_sld", "Toggle slider", 180, function()
+                self.vis.sld = not self.vis.sld
+                self.ui:set_visible("vis_sld", self.vis.sld)
+            end),
+        } },
+    }
+end
+
+---------------------------------------------------------------------------
+-- TAB 5: Rich text
+---------------------------------------------------------------------------
+local function build_rich(self)
+    return {
+        title("Defold rich text"),
+        { type = "label", id = "rich_status", wrap = true, w = 720,
+            text = (gui.get_layout_objects ~= nil)
+            and "This engine supports native rich text markup."
+            or  "This engine does NOT support rich text (markup is shown as plain text)." },
+
+        -- One line is enough to show colour + style tags working.
+        { type = "label", w = 720,
+            text = "<color=#e05555>red</color>, <color=#3da86a>green</color>, "
+                .. "<wave>wave</wave>, <shake>shake</shake>, <ul>underline</ul>, "
+                .. "<size=140%>big</size>." },
+
+        title("Named text style"),
+        { type = "label", text = "text_style = \"accent\"", text_style = "accent" },
+
+        title("Links"),
+        { type = "label", wrap = true, w = 720,
+            text = "Open the <link id=shop src=buy><color=#4c8dff><ul>shop</ul></color></link> "
+                .. "or the <link id=help src=docs><color=#4c8dff><ul>docs</ul></color></link>. "
+                .. "Clicks arrive in the Log tab." },
+
+        title("Escaping plain text"),
+        { type = "label", text = "rich = false shows <color=#e05555>markup</color> literally", rich = false },
+    }
+end
+
+---------------------------------------------------------------------------
+-- TAB 6: State & API (colour, header, value, dynamic tabs, panel)
+---------------------------------------------------------------------------
+local function dump_values(self)
+    local vals, keys = self.ui:get_values(), {}
+    for id in pairs(vals) do if id ~= "log_ta" and not id:find("^sv_") then keys[#keys + 1] = id end end
+    table.sort(keys)
+    return vals, keys
+end
+
+local function newest_dyn(self) return self.dyn[#self.dyn] end
+
+local function build_state(self)
+    local titles = { "Settings", "Advanced", "<color=#f4a261>DGUI</color> showcase" }
+    local ti = 0
+    local hdr_btn, hdr_vis = true, true
+
+    return {
+        title("Colour API"),
+        { type = "hstack", gap = 8, children = {
+            btn("c_widgets", "Tint widgets", 180, function()
+                for _, id in ipairs({ "vol_sld", "haptic_cb", "dir_rad", "mode_bg", "acc" }) do
+                    self.ui:set_color(id, "#c0392b")
+                end
+            end),
+            btn("c_header", "Tint header", 180, function() self.ui:set_color("header", rnd_color()) end),
+            btn("c_reset", "Reset colours", 180, function() self.ui:reset_color(nil) end),
+        } },
+
+        title("Header API"),
+        { type = "hstack", gap = 8, children = {
+            btn("h_title", "Set title", 180, function()
+                ti = ti % #titles + 1
+                self.ui:set_header_title(titles[ti])
+            end),
+            btn("h_tint", "Toggle Tint btn", 180, function()
+                hdr_btn = not hdr_btn
+                self.ui:set_header_enabled("tint", hdr_btn)
+            end),
+            btn("h_vis", "Hide/show header", 180, function()
+                hdr_vis = not hdr_vis
+                self.ui:set_header_visible(hdr_vis)
+            end),
+            btn("h_state", "Tint btn state?", 180, function()
+                log(self, "tint enabled = " .. tostring(self.ui:is_header_button_enabled("tint")))
+            end),
+        } },
+
+        title("Value API"),
+        { type = "hstack", gap = 8, children = {
+            btn("v_dump", "Dump values", 180, function()
+                local vals, keys = dump_values(self)
+                for _, id in ipairs(keys) do
+                    local s = tostring(vals[id])
+                    if #s > 40 then s = s:sub(1, 40) .. "…" end
+                    log(self, id .. " = " .. s)
+                end
+            end),
+            btn("v_save", "Save state", 180, function()
+                local vals = dump_values(self)
+                vals.log_ta, vals.tabs = nil, nil
+                for id in pairs(vals) do if id:find("^sv_") then vals[id] = nil end end
+                sys.save(sys.get_save_file("dragon-gui", "ui_state"), vals)
+                log(self, "state saved")
+            end),
+            btn("v_load", "Load state", 180, function()
+                local saved = sys.load(sys.get_save_file("dragon-gui", "ui_state"))
+                local n = 0
+                for id, v in pairs(saved) do
+                    if pcall(function() self.ui:set_value(id, v) end) then n = n + 1 end
+                end
+                log(self, "state loaded (" .. n .. " values)")
+            end),
+            btn("v_reset", "Defaults", 180, function()
+                for id, v in pairs(DEFAULTS) do self.ui:set_value(id, v) end
+            end),
+        } },
+
+        title("Dynamic tabs"),
+        { type = "hstack", gap = 8, children = {
+            btn("d_add", "Add tab", 180, function()
+                self.dyn_n = self.dyn_n + 1
+                local id = "dyn_" .. self.dyn_n
+                local created = self.ui:add_tab("tabs", { id = id, label = "Dyn " .. self.dyn_n, select = true }, {
+                    { type = "label", text = "Tab #" .. self.dyn_n .. " created at runtime", text_style = "title", w = 600 },
+                    cap("Slider inside " .. id),
+                    { type = "slider", id = id .. "_sld", w = 300, min = 0, max = 10, value = self.dyn_n, step = 1 },
+                })
+                if created then
+                    self.dyn[#self.dyn + 1] = id
+                    if USE_ATLAS then self.ui:set_tab_icon("tabs", id, "ic_warn") end
+                end
+            end),
+            btn("d_widget", "Add widget", 180, function()
+                local id = newest_dyn(self)
+                if not id then return log(self, "no dynamic tab yet") end
+                self.dyn_w = self.dyn_w + 1
+                self.ui:add_to_tab("tabs", id, { type = "button", id = id .. "_b" .. self.dyn_w,
+                    text = "Added #" .. self.dyn_w, w = 200, h = 44 })
+            end),
+            btn("d_rename", "Rename newest", 180, function()
+                local id = newest_dyn(self)
+                if id then self.ui:set_tab_label("tabs", id, "Renamed") end
+            end),
+            btn("d_remove", "Remove newest", 180, function()
+                local id = table.remove(self.dyn)
+                if id then self.ui:remove_tab("tabs", id) end
+            end),
+        } },
+        { type = "hstack", gap = 8, children = {
+            btn("d_list", "List tabs", 180, function() log(self, "tabs: " .. table.concat(self.ui:get_tabs("tabs"), ", ")) end),
+            btn("d_goto", "Select Basics", 180, function() self.ui:select_tab("tabs", "basics") end),
+        } },
+
+        title("Panel / layout API"),
+        { type = "hstack", gap = 8, children = {
+            btn("p_refresh", "refresh_layout", 180, function() self.ui:refresh_layout() end),
+            btn("p_avail", "available_h / w", 180, function()
+                log(self, string.format("available_h(0)=%d  available_w=%d", self.ui:available_h(0), self.ui:available_w()))
+            end),
+            btn("p_debug", "debug_scrollviews", 180, function() self.ui:debug_scrollviews() end),
+        } },
+    }
+end
+
+---------------------------------------------------------------------------
+-- TAB 7: Log (auto_scroll textarea, fed by every callback)
+---------------------------------------------------------------------------
+local function build_log(self)
+    return {
+        { type = "hstack", gap = 8, children = {
+            btn("log_clear", "Clear log", 160, function()
+                self.ui:set_value("log_ta", "")
+                self.log_n = 0
+            end),
+            btn("log_copy", "Copy log", 160, function() self.ui:textarea_copy("log_ta", true) end),
+        } },
+        { type = "textarea", id = "log_ta", w = 800, h = 440, editable = false, selectable = true, rich = false,
+            auto_scroll = true, text = "Ready.\n" },
+    }
+end
+
+---------------------------------------------------------------------------
+-- Script lifecycle
+---------------------------------------------------------------------------
+function init(self)
+    msg.post(".", "acquire_input_focus")
+    math.randomseed(os.time())
+
+    self.ready, self.log_n, self.clicks = false, 0, 0
+    self.dyn, self.dyn_n, self.dyn_w = {}, 0, 0
+
+    self.ui = dgui.new(self, "panel", {
+        title = "<size=110%>DRAGON-GUI</size>  <color=#7a9471>DGUI 1.0.0 showcase</color>",
+        header_height = HEADER_H,
+        draggable = false,            -- panel fills the whole window; nothing to drag
+        close_button = false,         -- built-in close button is not wired (see README)
+        position = dgui.POS.CENTER,
+        buttons = {
+            { id = "reset", label = "Reset", side = "left", color = "#e05555",
+                on_click = function()
+                    for id, v in pairs(DEFAULTS) do self.ui:set_value(id, v) end
+                    log(self, "values reset")
+                end },
+            { id = "tint", label = "Tint", color = "#4a7c90",
+                on_click = function() self.ui:set_color("header", rnd_color()) end },
+            { id = "hide", label = "Hide 2s", color = "#7a9471",
+                on_click = function()
+                    local root = gui.get_node("panel")
+                    gui.set_enabled(root, false)
+                    timer.delay(2, false, function() gui.set_enabled(root, true) end)
+                end },
+        },
+    })
+
+    -- Theme: change BEFORE add()
+    local t = self.ui.theme
+    t.check_bg, t.check_border = "#ffffff", "#5b8c5a"   -- unchecked boxes were invisible on the sage surface
+    t.text_styles.warn = "<color=#ffaa00><outline size=1 color=#000000>"
+    if DARK then
+        t.surface, t.surface2, t.text = "#23272e", "#2b3038", "#e6e9ef"
+        t.primary, t.tab_bg, t.tab_bg_active = "#4c8dff", "#1b1e24", "#23272e"
+        t.textarea_bg, t.textarea_text = "#1b1e24", "#e6e9ef"
+    end
+
+    -- Global hook: live label + log (register BEFORE add if you want restore events)
+    self.ui:on_change(function(id, wtype, value)
+        if id == "vol_sld" then
+            self.ui:set_value("vol_lbl", string.format("Volume: %d", math.floor(value)))
+        end
+        if wtype == "slider" or wtype == "checkbox" or wtype == "radio" or wtype == "buttongroup" then
+            log(self, string.format("%s (%s) = %s", id, wtype, tostring(value)))
+        end
+    end)
+
+    -- <link> events (needs on_message routing below)
+    self.ui:on_link(function(event, link_id, src)
+        if event == "clicked" then log(self, "link clicked: id=" .. tostring(link_id) .. " src=" .. tostring(src)) end
+    end)
+
+    self.ui:add({
+        type = "tabview", id = "tabs", x = 0, y = HEADER_H, w = 960, h_reserved = 0,
+        tab_position = "left", tab_height = 52, tab_width = 130, tab_align = "left",
+        panel_padding = 12, panel_gap = 12,
+        on_tab_change = function(tab_id) log(self, "tab -> " .. tostring(tab_id)) end,
+        tabs = {
+            { id = "basics", label = "Basics",  icon = ic("ic_home") },
+            { id = "inputs", label = "Inputs" },
+            { id = "text",   label = "Text" },
+            { id = "layout", label = "Layout" },
+            { id = "rich",   label = "Rich Text" },
+            { id = "state",  label = "API / State" },
+            { id = "log",    label = "Log" },
+        },
+        panels = {
+            basics = sv("sv_basics", build_basics(self)),
+            inputs = sv("sv_inputs", build_inputs(self)),
+            text   = sv("sv_text",   build_text(self)),
+            layout = sv("sv_layout", build_layout(self)),
+            rich   = sv("sv_rich",   build_rich(self)),
+            state  = sv("sv_state",  build_state(self)),
+            log    = build_log(self),
+        },
+    })
+
+    self.ready = true
+
+    log(self, "panel built")
+
+    -- keep touch scaling + h_reserved heights right when the window changes
+    window.set_listener(function(self, event, data)
+        if event == window.WINDOW_EVENT_RESIZED and self.ui then
+            self.ui:refresh_layout()
+        end
+    end)
+end
+
+function on_input(self, action_id, action)
+    return self.ui:on_input(action_id, action)
+end
+
+function on_message(self, message_id, message, sender)
+    if self.ui:on_message(message_id, message, sender) then return end   -- <link> events
+end
+
+function final(self)
+    window.set_listener(nil)
+    self.ui:destroy()
+    msg.post(".", "release_input_focus")
+end

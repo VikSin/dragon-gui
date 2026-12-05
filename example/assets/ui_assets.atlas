@@ -1,0 +1,16 @@
+images {
+  image: "/example/assets/ic_gear.png"
+}
+images {
+  image: "/example/assets/ic_home.png"
+}
+images {
+  image: "/example/assets/ic_sound.png"
+}
+images {
+  image: "/example/assets/ic_warn.png"
+}
+images {
+  image: "/example/assets/ic_skull.png"
+}
+extrude_borders: 2

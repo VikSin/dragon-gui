@@ -1,0 +1,25 @@
+script: "/example/example.gui_script"
+fonts {
+  name: "default"
+  font: "/builtins/fonts/default.font"
+}
+textures {
+  name: "ui_assets"
+  texture: "/example/assets/ui_assets.atlas"
+}
+nodes {
+  position {
+    y: 640.0
+  }
+  size {
+    x: 960.0
+    y: 640.0
+  }
+  type: TYPE_BOX
+  id: "panel"
+  pivot: PIVOT_NW
+  inherit_alpha: true
+}
+material: "/builtins/materials/gui.material"
+adjust_reference: ADJUST_REFERENCE_PARENT
+max_nodes: 1024
